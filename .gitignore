@@ -1,0 +1,17 @@
+hanasuki
+models
+sd_base
+312
+.venv
+.vs
+ipch
+build
+.cache
+venv
+*.dll
+*.exe
+*.zip
+*.ipch
+*.db
+*.gguf
+*.safetensors
