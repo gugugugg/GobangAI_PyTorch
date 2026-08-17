@@ -1,45 +1,68 @@
-# 望 (Genshin AI Gobang Studio) - AAAI Research Edition
+# Wang — AlphaZero Gomoku Studio
 
-## 📖 项目概述
-“望”是一个基于 **AlphaZero 架构** 实现的高性能五子棋强化学习工作室。本项目专为 **AAAI 研究** 设计，集成了 SE-Attention 机制、Numba 加速 MCTS 以及动态平衡的知识蒸馏流水线，旨在探索 Scaling Laws 在完全信息博弈中的表现。
+一个使用 PyTorch 实现的五子棋强化学习与搜索实验项目，包含棋盘环境、策略价值网络、MCTS、自我对弈、训练、评测和桌面 UI。
 
+## Highlights
 
+- SE-ResNet 双头网络同时预测落子策略与局面价值；
+- MCTS 用于自我对弈和策略改进，Alpha-Beta 搜索用于补充评测；
+- Numba JIT 加速搜索中的数值热点；
+- 支持随机开局与棋盘对称增强，减轻固定开局分布带来的偏差；
+- 训练、评测和 UI 分离，便于替换模型规模或搜索参数。
 
-## 🚀 核心特性 (Key Features)
+## Architecture
 
-### 1. SOTA 模型架构
-* **SE-ResNet**: 引入 **Squeeze-and-Excitation** 注意力机制，增强模型对棋盘局部特征的敏感度。
-* **Swish Activation**: 使用 Swish (SiLU) 激活函数替代传统的 ReLU，提升深层网络的梯度传播效率。
+```mermaid
+flowchart LR
+    E["Gomoku environment"] --> S["Self-play / data generation"]
+    N["Policy-value network"] --> S
+    M["MCTS"] --> S
+    S --> T["Training"]
+    T --> N
+    N --> V["Evaluation"]
+    M --> V
+    V --> U["Desktop UI"]
+```
 
-### 2. 高性能检索引擎
-* **Numba Accelerated MCTS**: 核心 UCB 公式与树搜索逻辑经由 **Numba JIT** 编译，Python 环境下模拟速度提升 10x+。
-* **Hybrid Search**: 训练阶段使用 MCTS，推理/测评阶段支持集成 Zobrist Hashing 的 Alpha-Beta 剪枝。
+## Quick start
 
-### 3. 学术级训练策略
-* **Simulated Swap2 Protocol**: 为了解决无禁手五子棋（Freestyle Gomoku）的先手必胜导致模型退化的问题，实现了**随机开局协议**。
-    * 在自我对战中随机预置 0-3 颗棋子，强制模型学习非平衡局面的应对策略，从根本上解决 Value Head 坍塌问题。
-* **Teacher-Student Distillation**: 支持从专家引擎（Yixin）蒸馏知识，并自动清洗脏数据与胜负标签。
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python main.py
+```
 
-## 🛠️ 安装与部署
+CUDA 可用时 PyTorch 会使用 GPU；CPU 环境也可运行，但自我对弈和训练速度会明显降低。
 
-### 环境依赖
-* Python 3.10+
-* PyTorch 2.0+ (CUDA 建议)
-* Pygame (UI 渲染)
-* **Numba** (MCTS 加速核心)
+## Main modules
 
-### 快速启动
-1.  **准备引擎**: 将 `pbrain-Yixin2018.exe` 放入项目根目录。
-2.  **启动工作室**:
-    ```bash
-    python main.py
-    ```
-3.  **一键蒸馏**: 在 UI 中选择 "Distill" 模式，点击 "Start Task"。系统将自动生成 SGF、清洗数据并开始训练 S/M/L 三种规模的模型。
+| File | Responsibility |
+| --- | --- |
+| `game_env.py` | 棋盘状态、合法动作和胜负判断 |
+| `model.py` | SE-ResNet 策略价值网络 |
+| `mcts_engine.py` | 蒙特卡洛树搜索 |
+| `task_gen.py` | 自我对弈与训练样本生成 |
+| `task_train.py` | 模型训练 |
+| `evaluator.py` | 候选模型评测 |
+| `worker.py` | 后台任务编排 |
+| `ui.py` / `main.py` | 桌面工作台 |
 
-## 📂 文件结构
-* `main.py`: 程序入口与多进程管理。
-* `worker.py`: 核心工作流（蒸馏/训练/评估）守护进程。
-* `model.py`: SE-ResNet 双头神经网络定义。
-* `mcts_engine.py`: Numba 加速的蒙特卡洛树搜索。
-* `game_env.py`: 包含随机开局逻辑的五子棋环境。
-* `task_gen.py`: 多进程专家数据生成器。
+## Reproducibility notes
+
+仓库包含用于界面演示的历史模型文件，但新的训练产物默认不应提交。严谨对比时请固定：
+
+- 随机种子、棋盘规则和开局策略；
+- 网络规模、MCTS 模拟次数和温度；
+- 自我对弈局数、训练步数和评测对手；
+- 硬件、PyTorch/CUDA 版本和墙钟时间。
+
+README 不再使用“最先进”或固定倍数加速等未附基准的结论。性能结果应与测试脚本、硬件和原始日志一起发布。
+
+## Tests
+
+```bash
+python test_all.py
+```
+
+测试覆盖环境、模型前向、搜索和主要工作流的基础连通性；它不替代对棋力和泛化能力的独立评测。
